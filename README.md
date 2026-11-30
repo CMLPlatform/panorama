@@ -26,7 +26,7 @@ cp .env.example .env      # then set two random passwords in .env
 docker compose up -d --build
 ```
 
-Open http://localhost:8080.
+Open http://localhost:8082.
 
 The first start loads the database. To reload the database from scratch, delete its volume:
 
@@ -34,6 +34,22 @@ The first start loads the database. To reload the database from scratch, delete 
 docker compose down -v
 docker compose up -d --build
 ```
+
+## Run it on a shared server
+
+The stack is small, so it can run next to other services on one host. The website listens on
+`127.0.0.1` only. For public access, put a reverse proxy or a tunnel (for example cloudflared) in front.
+Set these in `.env`:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PANORAMA_HTTP_PORT` | `8082` | Port on the host for the website |
+| `PANORAMA_WORKERS` | `1` | Number of API worker processes |
+| `PANORAMA_DB_MEMORY` | `1g` | Memory limit of the database container |
+| `PANORAMA_API_MEMORY` | `512m` | Memory limit of the API container |
+
+The API and the database have healthchecks. The API starts when the database is ready,
+and the website starts when the API is ready. `docker compose ps` shows the health.
 
 ## Synthetic data
 

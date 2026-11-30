@@ -26,6 +26,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    mem_limit: ${PANORAMA_DB_MEMORY:-1g}
     # No published port: only the api service can reach the database.
 
   api:
@@ -36,6 +37,16 @@ services:
       PANORAMA_DB_NAME: panorama
       PANORAMA_DB_USER: panorama_reader
       PANORAMA_DB_PASSWORD: ${PANORAMA_READER_PASSWORD}
+      # uvicorn reads its worker count from WEB_CONCURRENCY.
+      WEB_CONCURRENCY: ${PANORAMA_WORKERS:-1}
+    # One worker used about 55 MiB on the synthetic data. Query results are held in
+    # memory, so raise this if the real data's largest responses need it.
+    mem_limit: ${PANORAMA_API_MEMORY:-512m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/panorama/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     depends_on:
       db:
         condition: service_healthy
@@ -48,9 +59,11 @@ services:
         PANORAMA_NOTICE: ${PANORAMA_NOTICE:-}
     restart: unless-stopped
     ports:
-      - "${PANORAMA_HTTP_PORT:-8080}:80"
+      # Localhost only: put a reverse proxy or tunnel in front for public access.
+      - "127.0.0.1:${PANORAMA_HTTP_PORT:-8082}:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   db-data:
